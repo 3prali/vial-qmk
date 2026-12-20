@@ -65,6 +65,12 @@ void via_qmk_rgb_matrix_get_value(uint8_t *data);
 static uint8_t rgb_matrix_value_id_mask;
 #endif
 
+static uint8_t via_raw_hid_src = RAW_HID_SRC_USB;
+
+uint8_t via_get_raw_hid_src(void) {
+    return via_raw_hid_src;
+}
+
 __attribute__((weak)) void via_raw_hid_send(uint8_t src, uint8_t *data, uint8_t length) {
     (void)src;
     raw_hid_send(data, length);
@@ -198,6 +204,7 @@ __attribute__((weak)) void raw_hid_receive_kb(uint8_t *data, uint8_t length) {
 // raw_hid_send() is called at the end, with the same buffer, which was
 // possibly modified with returned values.
 void raw_hid_receive(uint8_t src, uint8_t *data, uint8_t length) {
+    via_raw_hid_src       = src;
     uint8_t *command_id   = &(data[0]);
     uint8_t *command_data = &(data[1]);
 
@@ -216,6 +223,16 @@ void raw_hid_receive(uint8_t src, uint8_t *data, uint8_t length) {
         case id_get_protocol_version: {
             command_data[0] = VIA_PROTOCOL_VERSION >> 8;
             command_data[1] = VIA_PROTOCOL_VERSION & 0xFF;
+#if defined(LK_WIRELESS_ENABLE) || defined(KC_BLUETOOTH_ENABLE)
+            if (src != RAW_HID_SRC_USB) {
+                command_data[2] = VENDOR_ID >> 8;
+                command_data[3] = VENDOR_ID & 0xFF;
+                command_data[4] = PRODUCT_ID >> 8;
+                command_data[5] = PRODUCT_ID & 0xFF;
+                command_data[6] = DEVICE_VER >> 8;
+                command_data[7] = DEVICE_VER & 0xFF;
+            }
+#endif
             break;
         }
         case id_get_keyboard_value: {
@@ -428,7 +445,7 @@ void raw_hid_receive(uint8_t src, uint8_t *data, uint8_t length) {
                 goto skip;
             // Need to send data back before the jump
             // Informs host that the command is handled
-            raw_hid_send(data, length);
+            via_raw_hid_send(src, data, length);
             // Give host time to read it
             wait_ms(100);
             bootloader_jump();

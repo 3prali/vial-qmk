@@ -280,7 +280,7 @@ void lkbt51_send_protocol_ver(uint16_t ver) {
     spiStart(&WT_DRIVER, &spicfg);
     spiSelect(&WT_DRIVER);
     spiSend(&WT_DRIVER, i, pkt);
-    spiUnselectI(&WT_DRIVER);
+    spiUnselect(&WT_DRIVER);
     spiStop(&WT_DRIVER);
 #endif
 }
@@ -323,15 +323,16 @@ void lkbt51_send_cmd(uint8_t* payload, uint8_t len, bool ack_enable, bool retry)
     spiStart(&WT_DRIVER, &spicfg);
     spiSelect(&WT_DRIVER);
     spiSend(&WT_DRIVER, i, pkt);
-    spiUnselectI(&WT_DRIVER);
+    spiUnselect(&WT_DRIVER);
     spiStop(&WT_DRIVER);
 #endif
 }
 
 void lkbt51_read(uint8_t* payload, uint8_t len) {
     uint8_t i;
-    uint8_t pkt[PACKET_MAX_LEN] = {0};
-    memset(pkt, 0, PACKET_MAX_LEN);
+    uint8_t pkt[PACKET_MAX_LEN + 4] = {0};
+
+    if (len > PACKET_MAX_LEN) len = PACKET_MAX_LEN;
 
     i        = 0;
     pkt[i++] = 0x84;
@@ -724,7 +725,7 @@ void lkbt51_write_customize_data(uint8_t* data, uint8_t len) {
     spiSelect(&WT_DRIVER);
     spiSend(&WT_DRIVER, i, pkt);
     spiSend(&WT_DRIVER, len, data);
-    spiUnselectI(&WT_DRIVER);
+    spiUnselect(&WT_DRIVER);
     spiStop(&WT_DRIVER);
 #endif
 
@@ -879,7 +880,9 @@ static void lkbt51_event_handler(uint8_t evt_type, uint8_t* data, uint8_t len, u
         case LKBT51_CMD_RAW_HID_RX: {
             kc_printf("LKBT51_CMD_RAW_HID_RX\n");
             static uint8_t raw_hid_data[64];
-            memcpy(raw_hid_data, data, len);
+            uint8_t        copy_len = len > sizeof(raw_hid_data) ? sizeof(raw_hid_data) : len;
+            memset(raw_hid_data, 0, sizeof(raw_hid_data));
+            memcpy(raw_hid_data, data, copy_len);
             event.evt_type            = EVT_RAW_HID;
             event.params.raw_hid_data = raw_hid_data;
         } break;
@@ -901,7 +904,7 @@ void lkbt51_task(void) {
     static uint8_t sn               = 0;
 
     if (gpio_read_pin(WIRELESS_TO_MCU_INT_PIN) == 0) {
-        uint8_t buf[BUFFER_SIZE] = {0};
+        uint8_t buf[BUFFER_SIZE + VALID_DATA_START_INDEX] = {0};
         lkbt51_read(buf, expect_len);
 
         uint8_t* pbuf = buf + VALID_DATA_START_INDEX;
@@ -988,18 +991,19 @@ void lkbt51_task(void) {
 
         pbuf = buf;
         if (wait_for_new_pkt) {
-            for (uint8_t i = 10; i < BUFFER_SIZE - 5; i++) {
+            for (uint8_t i = 10; i < sizeof(buf) - 5; i++) {
                 if (buf[i] == 0xAA && buf[i + 1] == 0x57     // Packet Head
                     && (~buf[i + 2] & 0xFF) == buf[i + 3]) { // Check wheather len is valid
                     len              = buf[i + 2];
                     sn               = buf[i + 4];
                     pbuf             = &buf[i + 5];
                     wait_for_new_pkt = false;
+                    break;
                 }
             }
         }
 
-        if (!wait_for_new_pkt && BUFFER_SIZE - 5 >= len) {
+        if (!wait_for_new_pkt && len >= 3 && (size_t)(pbuf - buf) + len <= sizeof(buf)) {
             wait_for_new_pkt = true;
 
             uint16_t checksum = 0;
@@ -1012,6 +1016,8 @@ void lkbt51_task(void) {
             } else {
                 // TODO: Error handle
             }
+        } else {
+            wait_for_new_pkt = true;
         }
     }
     // Check if we need to reset the module

@@ -32,8 +32,13 @@ ifeq ($(strip $(QMK_SETTINGS)), yes)
         -DCOMBO_TERM_PER_COMBO -DCHORDAL_HOLD -DFLOW_TAP_TERM=321
 endif
 
+VIAL_DEF_FLAGS :=
+ifneq ($(findstring -DLK_WIRELESS_ENABLE,$(OPT_DEFS)),)
+    VIAL_DEF_FLAGS += --wireless-xor-key 0x28
+endif
+
 # Generate Vial layout definition header from JSON
 $(QUANTUM_DIR)/vial.c: $(INTERMEDIATE_OUTPUT)/src/vial_generated_keyboard_definition.h
 
-$(INTERMEDIATE_OUTPUT)/src/vial_generated_keyboard_definition.h: $(KEYMAP_PATH)/vial.json
-	python3 util/vial_generate_definition.py $(KEYMAP_PATH)/vial.json $(INTERMEDIATE_OUTPUT)/src/vial_generated_keyboard_definition.h
+$(INTERMEDIATE_OUTPUT)/src/vial_generated_keyboard_definition.h: $(KEYMAP_PATH)/vial.json util/vial_generate_definition.py
+	python3 util/vial_generate_definition.py $(KEYMAP_PATH)/vial.json $(INTERMEDIATE_OUTPUT)/src/vial_generated_keyboard_definition.h $(VIAL_DEF_FLAGS)

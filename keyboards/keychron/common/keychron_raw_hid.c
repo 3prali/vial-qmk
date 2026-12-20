@@ -20,6 +20,9 @@
 #include "raw_hid.h"
 #include "version.h"
 #include "language.h"
+#ifdef VIA_ENABLE
+#    include "via.h"
+#endif
 #ifdef FACTORY_TEST_ENABLE
 #    include "factory_test.h"
 #endif
@@ -299,7 +302,7 @@ void raw_hid_receive_kb(uint8_t *data, uint8_t length) {
     if (data[0] == 0xFE) return;
 #        endif
     /* Try to handle as Keychron command, if not handled set id_unhandled */
-    if (!kc_raw_hid_rx(RAW_HID_SRC_USB, data, length)) {
+    if (!kc_raw_hid_rx(via_get_raw_hid_src(), data, length)) {
         data[0] = 0xFF; /* id_unhandled */
     }
     /* Note: VIA's raw_hid_receive will call via_raw_hid_send after this returns */

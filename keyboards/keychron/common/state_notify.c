@@ -18,9 +18,15 @@
 #include "keychron_raw_hid.h"
 #include "raw_hid.h"
 #include "usb_descriptor.h"
+#if defined(LK_WIRELESS_ENABLE) || defined(KC_BLUETOOTH_ENABLE)
+#    include "transport.h"
+#endif
 
 static void layer_changed_nofity(layer_state_t default_layer, layer_state_t layer) {
 #ifdef RAW_ENABLE
+#    if defined(LK_WIRELESS_ENABLE) || defined(KC_BLUETOOTH_ENABLE)
+    if (get_transport() != TRANSPORT_USB) return;
+#    endif
     uint8_t buf[RAW_EPSIZE] = {0};
 
     buf[0] = KC_GET_DEFAULT_LAYER;
@@ -42,6 +48,9 @@ layer_state_t layer_state_set_kb(layer_state_t state) {
 
 void factory_reset_nofity(void) {
 #ifdef RAW_ENABLE
+#    if defined(LK_WIRELESS_ENABLE) || defined(KC_BLUETOOTH_ENABLE)
+    if (get_transport() != TRANSPORT_USB) return;
+#    endif
     uint8_t buf[RAW_EPSIZE] = {0};
 
     buf[0] = KC_MISC_CMD_GROUP;
@@ -54,6 +63,9 @@ void factory_reset_nofity(void) {
 #ifdef USB_REPORT_INTERVAL_ENABLE
 void usb_report_rate_notify(uint8_t report_rate_div) {
 #    ifdef RAW_ENABLE
+#        if defined(LK_WIRELESS_ENABLE) || defined(KC_BLUETOOTH_ENABLE)
+    if (get_transport() != TRANSPORT_USB) return;
+#        endif
     uint8_t buf[RAW_EPSIZE] = {0};
 
     buf[0] = KC_MISC_CMD_GROUP;

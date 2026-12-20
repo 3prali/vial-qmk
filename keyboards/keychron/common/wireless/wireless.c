@@ -534,7 +534,16 @@ void wireless_send_raw_hid(uint8_t *data, uint8_t len) {
 
     if (wireless_state == WT_CONNECTED) {
         if (wireless_transport.send_raw_hid) {
+#    ifdef LK_WIRELESS_ENABLE
+            uint8_t encoded[32] = {0};
+            uint8_t copy_len    = len > sizeof(encoded) ? sizeof(encoded) : len;
+            for (uint8_t i = 0; i < copy_len; i++) {
+                encoded[i] = data[i] ^ WIRELESS_RAW_HID_XOR_KEY;
+            }
+            wireless_transport.send_raw_hid(encoded, copy_len);
+#    else
             wireless_transport.send_raw_hid(data, len);
+#    endif
         }
     } else if (wireless_state != WT_RESET) {
         wireless_connect();
